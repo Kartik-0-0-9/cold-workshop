@@ -129,8 +129,7 @@ def main() -> int:
 
     print()
     if not missing and python_ok:
-        print("All done. Next step:")
-        print("  python grg_ipp_project.py check")
+        print("All done.")
         return 0
 
     print("Package check failed. Fix the items above, then run it again.")
