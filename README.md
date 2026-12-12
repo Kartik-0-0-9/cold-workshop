@@ -33,6 +33,21 @@ The workshop combines short theory sessions, hands-on implementation, daily
 experiments and a final presentation. You will work through guided coding tasks
 first, then explore open-ended questions by experimentation.
 
+## Day 3
+
+**Task 5 — Sequential Allocation**
+- Make a planner for N drones, the code should 1 by 1 plan for each robot. I can have multiple budget stratagies.
+```bash
+python run.py 4a
+```
+Open ended Questions: 
+1. Is MI monotone?
+2. What happens when you have Linear vs exponential vs one-sided budget splits when you have multiple drones?
+3. If you Plan with a wrong length-scale. How much pilot data is enough?
+
+Answer these question backed up with simulation results. For these question write your own code with or without using the code given.
+These are some theoretical question so sit together discuss and solve.
+
 ## Day 2
 
 **Task 4a — Theoretical Recursive Greedy**
