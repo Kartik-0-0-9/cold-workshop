@@ -389,3 +389,104 @@ def plot_task4_compare():
     fig.suptitle(f"Routes and reconstructed maps at budget {b}", x=0.125, ha="left",
                  fontweight="bold", fontsize=11.5)
     _save(fig, "task4_routes.png")
+
+
+# ---------------------------------------------------------------------------
+# K5
+# ---------------------------------------------------------------------------
+@task_plot("5")
+def plot_task5():
+    """Task 5: sequential allocation — reconstruction map vs GT with per-drone points.
+
+    Functions used
+    --------------
+    task5.task5_planners.sequential_allocation
+        ``sequential_allocation(lake, budget, k, start,
+        allocation="equal", budget_split="half", depth=4, leaf_size=8)``
+        -> FleetPlan
+        Plans k robots sequentially, committing each robot's measured cells
+        before planning the next.  ``FleetPlan.plans`` holds one Plan per
+        robot; ``FleetPlan.selected`` is the union of all measured cells;
+        each robot's ``Plan.info`` is its residual information.
+
+    task5.lake.Lake.posterior_mean_var
+        ``posterior_mean_var(selected, y, test_nodes=None)``
+        -> (mean, var)  GP posterior mean/variance over test_nodes given
+        measurements at ``selected`` with values ``y``.
+
+    task5.lake.Lake.sample
+        ``sample(selected, rng=None)`` -> np.ndarray
+        Noisy bloom measurements at ``selected`` cells (needed as ``y`` for
+        the GP posterior).
+
+    task5.lake.Lake.true_field / .mi / .rc / .coords / .dock / .rows / .cols
+        Attributes: ground-truth bloom field, mutual information, row/col
+        conversion, cell coordinates, dock id, grid dimensions.
+
+    task5.datatypes.FleetPlan / Plan
+        ``FleetPlan.plans``: list[Plan], one per robot.
+        ``Plan.selected``: list[int], cells measured by that robot.
+        ``Plan.route``: list[int], the 4-connected walk.
+    """
+    from task5.lake import make_lake
+    from task5.task5_planners import sequential_allocation
+
+    try:
+        lake = make_lake(seed=0)
+        fleet = sequential_allocation(lake, 50.0, 3, lake.dock,
+                                      allocation="equal", budget_split="half",
+                                      depth=4, leaf_size=8)
+    except NotImplementedError as e:
+        print(f"TODO (task 5): {e}")
+        return
+
+    rng = np.random.default_rng(1000)
+    sel = sorted(fleet.selected)
+    y = lake.sample(sel, rng=rng)
+    mean, _ = lake.posterior_mean_var(sel, y)
+    rmse = float(np.sqrt(np.mean((mean - lake.true_field) ** 2)))
+
+    lo, hi = float(lake.true_field.min()), float(lake.true_field.max())
+    drone_colors = [TEAL, MAROON, BLUE]
+
+    fig, axes = plt.subplots(1, 3, figsize=(15, 4.8),
+                             gridspec_kw={"hspace": 0.28, "wspace": 0.05})
+    ax_gt, ax_rec, ax_points = axes
+
+    # Panel 1: ground truth
+    _grid_map(ax_gt, lake.true_field, FIELD_CMAP, lo, hi)
+    ax_gt.set_title("ground truth bloom", fontsize=10.5)
+    dr, dc = lake.rc(lake.dock)
+    ax_gt.scatter([dc], [dr], marker="s", s=70, color=INK, edgecolors="white",
+                  linewidths=0.8, zorder=6, label="dock")
+    ax_gt.legend(loc="upper right", fontsize=8)
+
+    # Panel 2: GP reconstruction
+    _grid_map(ax_rec, mean.reshape(lake.rows, lake.cols), FIELD_CMAP, lo, hi)
+    ax_rec.set_title(f"GP reconstruction\nRMSE = {rmse:.2f}", fontsize=10.5)
+    ax_rec.scatter([dc], [dr], marker="s", s=70, color=INK, edgecolors="white",
+                   linewidths=0.8, zorder=6, label="dock")
+    ax_rec.legend(loc="upper right", fontsize=8)
+
+    # Panel 3: GT + per-drone measured points
+    _grid_map(ax_points, lake.true_field, FIELD_CMAP, lo, hi)
+    ax_points.set_title("measured cells per drone", fontsize=10.5)
+    ax_points.scatter([dc], [dr], marker="s", s=70, color=INK, edgecolors="white",
+                      linewidths=0.8, zorder=6, label="dock")
+    for i, plan in enumerate(fleet.plans):
+        if plan.selected:
+            pts = np.asarray(sorted(int(v) for v in plan.selected), dtype=int)
+            rr, cc = np.divmod(pts, lake.cols)
+            ax_points.scatter(cc, rr, s=30, c=drone_colors[i % len(drone_colors)],
+                              edgecolors="white", linewidths=0.5, zorder=5,
+                              label=f"drone {i+1} ({len(plan.selected)} cells)")
+    ax_points.legend(loc="lower right", fontsize=8)
+    ax_points.set_xlabel(f"fleet RMSE = {rmse:.2f}   ·   "
+                         f"cells = {len(fleet.selected)} / {lake.N}",
+                         fontsize=9.5, color=INK)
+
+    fig.colorbar(ax_rec.images[0], ax=list(axes), fraction=0.015, pad=0.01,
+                 label="bloom")
+    fig.suptitle(f"Task 5 · sequential allocation (k=3, B=50) — reconstruction vs GT",
+                 fontsize=13, fontweight="bold", color=INK)
+    _save(fig, "task5_reconstruction.png")
